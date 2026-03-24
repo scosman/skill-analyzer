@@ -6,7 +6,7 @@ status: draft
 
 ## Phases
 
-- [ ] Phase 1: Core CLI and all validation checks
+- [x] Phase 1: Core CLI and all validation checks
   - Set up package structure (`skill_analyzer/` with `__init__.py`, `cli.py`, `analyzer.py`, `link_parser.py`, `checks.py`)
   - Update `pyproject.toml` with console script entry point, build system, dev dependencies
   - Implement all five checks and the link parser
