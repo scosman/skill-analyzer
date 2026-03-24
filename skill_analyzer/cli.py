@@ -63,3 +63,7 @@ def main() -> None:
     else:
         print(f"Result: {result.failed_count} of {total} checks failed ✗")
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

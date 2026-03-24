@@ -1,0 +1,189 @@
+from pathlib import Path
+
+import pytest
+
+from skill_analyzer.checks import (
+    check_broken_links,
+    check_directory_structure,
+    check_orphans,
+    check_root_relative_links,
+    check_skill_md_exists,
+)
+
+
+class TestCheckSkillMdExists:
+    def test_passes_when_skill_md_exists(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        result = check_skill_md_exists(tmp_path)
+        assert result.passed
+        assert result.name == "SKILL.md exists"
+
+    def test_fails_when_skill_md_missing(self, tmp_path: Path) -> None:
+        result = check_skill_md_exists(tmp_path)
+        assert not result.passed
+        assert "not found" in result.issues[0].lower()
+
+
+class TestCheckDirectoryStructure:
+    def test_passes_with_allowed_dirs_only(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        (tmp_path / "references").mkdir()
+        (tmp_path / "assets").mkdir()
+        (tmp_path / "scripts").mkdir()
+        result = check_directory_structure(tmp_path)
+        assert result.passed
+
+    def test_passes_with_no_subdirs(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        result = check_directory_structure(tmp_path)
+        assert result.passed
+
+    def test_fails_with_unexpected_dirs(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        (tmp_path / "utils").mkdir()
+        (tmp_path / "lib").mkdir()
+        result = check_directory_structure(tmp_path)
+        assert not result.passed
+        assert "Unexpected directories" in result.issues[0]
+        assert "utils/" in result.issues[0]
+        assert "lib/" in result.issues[0]
+
+    def test_passes_with_nested_dirs_under_allowed(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        (tmp_path / "references").mkdir()
+        (tmp_path / "references" / "deep").mkdir()
+        (tmp_path / "references" / "deep" / "nested.md").write_text("# Nested")
+        result = check_directory_structure(tmp_path)
+        assert result.passed
+
+    def test_ignores_files_at_root(self, tmp_path: Path) -> None:
+        (tmp_path / "SKILL.md").write_text("# Skill")
+        (tmp_path / "extra.txt").write_text("extra")
+        result = check_directory_structure(tmp_path)
+        assert result.passed
+
+
+class TestCheckOrphans:
+    def test_passes_when_all_reachable(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/advanced.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": ["references/advanced.md"],
+            "references/advanced.md": [],
+        }
+        result = check_orphans(md_files, link_graph)
+        assert result.passed
+
+    def test_fails_with_orphans(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph)
+        assert not result.passed
+        assert any("unused.md" in issue for issue in result.issues)
+
+    def test_handles_circular_links(self) -> None:
+        md_files = ["SKILL.md", "references/a.md", "references/b.md", "references/c.md"]
+        link_graph = {
+            "SKILL.md": ["references/a.md"],
+            "references/a.md": ["references/b.md"],
+            "references/b.md": ["references/c.md"],
+            "references/c.md": ["references/a.md"],
+        }
+        result = check_orphans(md_files, link_graph)
+        assert result.passed
+
+    def test_handles_isolated_orphan_group(self) -> None:
+        md_files = ["SKILL.md", "references/a.md", "references/b.md"]
+        link_graph = {
+            "SKILL.md": [],
+            "references/a.md": ["references/b.md"],
+            "references/b.md": ["references/a.md"],
+        }
+        result = check_orphans(md_files, link_graph)
+        assert not result.passed
+        assert any("a.md" in issue for issue in result.issues)
+        assert any("b.md" in issue for issue in result.issues)
+
+
+class TestCheckBrokenLinks:
+    def test_passes_when_all_links_exist(self, tmp_path: Path) -> None:
+        (tmp_path / "references").mkdir()
+        (tmp_path / "references" / "guide.md").write_text("# Guide")
+        all_links = {"SKILL.md": ["references/guide.md"]}
+        result = check_broken_links(tmp_path, all_links)
+        assert result.passed
+
+    def test_fails_with_broken_links(self, tmp_path: Path) -> None:
+        all_links = {"SKILL.md": ["references/missing.md"]}
+        result = check_broken_links(tmp_path, all_links)
+        assert not result.passed
+        assert any("missing.md" in issue for issue in result.issues)
+
+    def test_reports_multiple_broken_links(self, tmp_path: Path) -> None:
+        (tmp_path / "references").mkdir()
+        (tmp_path / "references" / "exists.md").write_text("# Exists")
+        all_links = {"SKILL.md": ["references/exists.md", "references/missing1.md", "references/missing2.md"]}
+        result = check_broken_links(tmp_path, all_links)
+        assert not result.passed
+        assert any("missing1.md" in issue for issue in result.issues)
+        assert any("missing2.md" in issue for issue in result.issues)
+
+    def test_handles_empty_links(self, tmp_path: Path) -> None:
+        all_links: dict[str, list[str]] = {}
+        result = check_broken_links(tmp_path, all_links)
+        assert result.passed
+
+
+class TestCheckRootRelativeLinks:
+    def test_passes_with_root_relative_links(self) -> None:
+        all_links = {
+            "SKILL.md": ["references/guide.md", "assets/image.png"],
+            "references/guide.md": ["references/advanced.md", "scripts/run.sh"],
+        }
+        result = check_root_relative_links(all_links)
+        assert result.passed
+
+    def test_fails_with_relative_links(self) -> None:
+        all_links = {"references/guide.md": ["setup.md"]}
+        result = check_root_relative_links(all_links)
+        assert not result.passed
+        assert any("setup.md" in issue for issue in result.issues)
+
+    def test_fails_with_dot_dot_links(self) -> None:
+        all_links = {"references/nested/guide.md": ["../setup.md"]}
+        result = check_root_relative_links(all_links)
+        assert not result.passed
+
+    def test_normalizes_dot_slash_before_check(self) -> None:
+        all_links = {"SKILL.md": ["./references/guide.md"]}
+        result = check_root_relative_links(all_links)
+        assert result.passed
+
+    def test_handles_empty_links(self) -> None:
+        all_links: dict[str, list[str]] = {}
+        result = check_root_relative_links(all_links)
+        assert result.passed
+
+
+class TestFixtures:
+    @pytest.fixture
+    def fixtures_dir(self) -> Path:
+        return Path(__file__).parent / "fixtures"
+
+    def test_valid_skill_fixture(self, fixtures_dir: Path) -> None:
+        skill_path = fixtures_dir / "valid_skill"
+        assert check_skill_md_exists(skill_path).passed
+        assert check_directory_structure(skill_path).passed
+
+    def test_missing_skill_md_fixture(self, fixtures_dir: Path) -> None:
+        skill_path = fixtures_dir / "missing_skill_md"
+        assert not check_skill_md_exists(skill_path).passed
+
+    def test_bad_dirs_fixture(self, fixtures_dir: Path) -> None:
+        skill_path = fixtures_dir / "bad_dirs"
+        assert check_skill_md_exists(skill_path).passed
+        assert not check_directory_structure(skill_path).passed

@@ -13,7 +13,7 @@ status: draft
   - Implement CLI with argument parsing, output formatting, exit codes
   - Wire everything through the analyzer orchestrator
 
-- [ ] Phase 2: Tests, linting config, and README
+- [x] Phase 2: Tests, linting config, and README
   - Create test fixtures (sample skill directories for each scenario)
   - Write unit tests for checks and link parser
   - Write CLI integration tests
