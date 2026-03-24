@@ -1,3 +1,4 @@
+import fnmatch
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,6 +29,17 @@ class AnalysisResult:
         return sum(1 for r in self.results if not r.passed)
 
 
+def _normalize_pattern(pattern: str) -> str:
+    while True:
+        if pattern.startswith("./"):
+            pattern = pattern[2:]
+        elif pattern.startswith("/"):
+            pattern = pattern[1:]
+        else:
+            break
+    return pattern
+
+
 def check_skill_md_exists(skill_path: Path) -> CheckResult:
     skill_md = skill_path / "SKILL.md"
     if skill_md.exists() and skill_md.is_file():
@@ -49,7 +61,9 @@ def check_directory_structure(skill_path: Path) -> CheckResult:
     return CheckResult(name="Directory structure", passed=True)
 
 
-def check_orphans(markdown_files: list[str], link_graph: dict[str, list[str]]) -> CheckResult:
+def check_orphans(
+    markdown_files: list[str], link_graph: dict[str, list[str]], ignore_patterns: list[str] | None = None
+) -> CheckResult:
     visited = set()
     stack = ["SKILL.md"]
     while stack:
@@ -61,6 +75,9 @@ def check_orphans(markdown_files: list[str], link_graph: dict[str, list[str]]) -
             if target not in visited and target in markdown_files:
                 stack.append(target)
     orphans = sorted(set(markdown_files) - visited)
+    if ignore_patterns:
+        normalized = [_normalize_pattern(p) for p in ignore_patterns]
+        orphans = [o for o in orphans if not any(fnmatch.fnmatch(o, pat) for pat in normalized)]
     if orphans:
         issues = ["Orphaned markdown files (not reachable from SKILL.md):"]
         issues.extend(f"- {o}" for o in orphans)

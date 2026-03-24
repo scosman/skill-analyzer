@@ -81,3 +81,40 @@ class TestCliMain:
         assert result.returncode == 1
         assert "SKILL.md not found" in result.stdout
         assert "2 checks failed" in result.stdout
+
+    def test_cli_ignore_orphan_path_flag_not_provided(self, fixtures_dir: Path) -> None:
+        result = self.run_cli([str(fixtures_dir / "orphaned_files")])
+        assert result.returncode == 1
+        assert "unused.md" in result.stdout
+
+    def test_cli_ignore_orphan_path_single_flag(self, fixtures_dir: Path) -> None:
+        result = self.run_cli([str(fixtures_dir / "orphaned_files"), "--ignore-orphan-path", "references/unused.md"])
+        assert result.returncode == 0
+        assert "unused.md" not in result.stdout
+        assert "All 5 checks passed" in result.stdout
+
+    def test_cli_ignore_orphan_path_multiple_flags(self, fixtures_dir: Path) -> None:
+        skill_path = fixtures_dir / "orphaned_files_multiple"
+        result = self.run_cli(
+            [
+                str(skill_path),
+                "--ignore-orphan-path",
+                "references/unused1.md",
+                "--ignore-orphan-path",
+                "references/unused2.md",
+            ]
+        )
+        assert result.returncode == 0
+        assert "unused1.md" not in result.stdout
+        assert "unused2.md" not in result.stdout
+        assert "All 5 checks passed" in result.stdout
+
+    def test_cli_ignore_orphan_path_no_matching_files(self, fixtures_dir: Path) -> None:
+        result = self.run_cli([str(fixtures_dir / "orphaned_files"), "--ignore-orphan-path", "nonexistent/*"])
+        assert result.returncode == 1
+        assert "unused.md" in result.stdout
+
+    def test_cli_ignore_orphan_path_wildcard(self, fixtures_dir: Path) -> None:
+        result = self.run_cli([str(fixtures_dir / "orphaned_files"), "--ignore-orphan-path", "references/unused*"])
+        assert result.returncode == 0
+        assert "All 5 checks passed" in result.stdout

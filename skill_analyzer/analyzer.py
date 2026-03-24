@@ -12,7 +12,7 @@ from .checks import (
 )
 
 
-def analyze(skill_path: Path) -> AnalysisResult:
+def analyze(skill_path: Path, ignore_orphan_patterns: list[str] | None = None) -> AnalysisResult:
     result = AnalysisResult()
 
     skill_md_check = check_skill_md_exists(skill_path)
@@ -26,7 +26,7 @@ def analyze(skill_path: Path) -> AnalysisResult:
         all_links = extract_all_links(skill_path, md_files)
         md_link_graph = build_markdown_link_graph(md_files, all_links)
 
-        result.results.append(check_orphans(md_files, md_link_graph))
+        result.results.append(check_orphans(md_files, md_link_graph, ignore_patterns=ignore_orphan_patterns))
         result.results.append(check_broken_links(skill_path, all_links))
         result.results.append(check_root_relative_links(all_links))
 

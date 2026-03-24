@@ -11,6 +11,13 @@ def main() -> None:
         description="Validate Agent Skills directories against the Agent Skills specification",
     )
     parser.add_argument("path", nargs="?", help="Path to skill directory")
+    parser.add_argument(
+        "--ignore-orphan-path",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="Glob pattern for markdown paths to exclude from orphan detection (repeatable)",
+    )
     args = parser.parse_args()
 
     if args.path is None:
@@ -28,7 +35,7 @@ def main() -> None:
         sys.exit(2)
 
     try:
-        result = analyze(skill_path)
+        result = analyze(skill_path, ignore_orphan_patterns=args.ignore_orphan_path)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(2)

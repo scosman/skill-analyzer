@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from skill_analyzer.checks import (
+    _normalize_pattern,
     check_broken_links,
     check_directory_structure,
     check_orphans,
@@ -195,3 +196,116 @@ class TestFixtures:
         skill_path = fixtures_dir / "bad_dirs"
         assert check_skill_md_exists(skill_path).passed
         assert not check_directory_structure(skill_path).passed
+
+
+class TestNormalizePattern:
+    def test_strips_dot_slash(self) -> None:
+        assert _normalize_pattern("./references/foo/*") == "references/foo/*"
+
+    def test_strips_leading_slash(self) -> None:
+        assert _normalize_pattern("/references/foo/*") == "references/foo/*"
+
+    def test_no_change_without_prefix(self) -> None:
+        assert _normalize_pattern("references/foo/*") == "references/foo/*"
+
+    def test_strips_both_prefixes(self) -> None:
+        assert _normalize_pattern("/./references/foo/*") == "references/foo/*"
+
+
+class TestCheckOrphansWithIgnorePatterns:
+    def test_no_patterns_existing_behavior(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=None)
+        assert not result.passed
+        assert any("unused.md" in issue for issue in result.issues)
+
+    def test_pattern_matches_all_orphans(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["references/unused.md"])
+        assert result.passed
+
+    def test_pattern_matches_some_orphans(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused1.md", "references/unused2.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused1.md": [],
+            "references/unused2.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["references/unused1.md"])
+        assert not result.passed
+        assert not any("unused1.md" in issue for issue in result.issues)
+        assert any("unused2.md" in issue for issue in result.issues)
+
+    def test_pattern_matches_no_orphans(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["references/other.md"])
+        assert not result.passed
+        assert any("unused.md" in issue for issue in result.issues)
+
+    def test_multiple_patterns(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused1.md", "references/unused2.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused1.md": [],
+            "references/unused2.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["references/unused1.md", "references/unused2.md"])
+        assert result.passed
+
+    def test_pattern_normalization_dot_slash(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["./references/unused.md"])
+        assert result.passed
+
+    def test_pattern_normalization_leading_slash(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "references/unused.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "references/unused.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["/references/unused.md"])
+        assert result.passed
+
+    def test_ignored_file_still_traversed_as_stepping_stone(self) -> None:
+        md_files = ["SKILL.md", "references/stepping_stone.md", "references/final.md"]
+        link_graph = {
+            "SKILL.md": ["references/stepping_stone.md"],
+            "references/stepping_stone.md": ["references/final.md"],
+            "references/final.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["references/stepping_stone.md"])
+        assert result.passed
+
+    def test_wildcard_pattern(self) -> None:
+        md_files = ["SKILL.md", "references/guide.md", "legacy/old1.md", "legacy/old2.md"]
+        link_graph = {
+            "SKILL.md": ["references/guide.md"],
+            "references/guide.md": [],
+            "legacy/old1.md": [],
+            "legacy/old2.md": [],
+        }
+        result = check_orphans(md_files, link_graph, ignore_patterns=["legacy/*"])
+        assert result.passed

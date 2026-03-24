@@ -16,6 +16,17 @@ uv sync
 uv run analyze_skill  <PATH_TO_SKILL.md>
 ```
 
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `--ignore-orphan-path PATTERN` | Glob pattern for markdown paths to exclude from orphan detection (repeatable) |
+
+Example:
+```bash
+analyze_skill ./my-skill --ignore-orphan-path "references/legacy/*" --ignore-orphan-path "references/drafts/*"
+```
+
 ### Exit Codes
 
 | Code | Meaning |
