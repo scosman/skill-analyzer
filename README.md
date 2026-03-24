@@ -2,25 +2,19 @@
 
 A CLI tool that validates Agent Skills directories against the [Agent Skills specification](https://agentskills.io/specification). It checks structure, link integrity, and reachability of all markdown files.
 
-## Installation
+## Installation and Usage
 
 ```bash
 uv tool install .
+analyze_skill <PATH_TO_SKILL.md>
 ```
 
 Or for development:
 
 ```bash
 uv sync
+uv run analyze_skill  <PATH_TO_SKILL.md>
 ```
-
-## Usage
-
-```bash
-analyze_skill <PATH>
-```
-
-Where `<PATH>` is the path to a skill directory to validate.
 
 ### Exit Codes
 

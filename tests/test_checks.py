@@ -137,6 +137,14 @@ class TestCheckBrokenLinks:
         result = check_broken_links(tmp_path, all_links)
         assert result.passed
 
+    def test_passes_with_nested_file_to_nested_file(self, tmp_path: Path) -> None:
+        (tmp_path / "references").mkdir()
+        (tmp_path / "references" / "model_selection").mkdir()
+        (tmp_path / "references" / "model_selection" / "assess.md").write_text("# Assess")
+        all_links = {"references/model_selection.md": ["references/model_selection/assess.md"]}
+        result = check_broken_links(tmp_path, all_links)
+        assert result.passed
+
 
 class TestCheckRootRelativeLinks:
     def test_passes_with_root_relative_links(self) -> None:
