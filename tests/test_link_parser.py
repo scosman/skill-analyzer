@@ -78,6 +78,16 @@ class TestExtractLinks:
         result = link_parser.extract_links(content)
         assert result == ["references/guide.md"]
 
+    def test_strips_leading_slash(self) -> None:
+        content = "See [Guide](/references/guide.md)."
+        result = link_parser.extract_links(content)
+        assert result == ["references/guide.md"]
+
+    def test_preserves_dot_dot_paths(self) -> None:
+        content = "See [Guide](../guide.md)."
+        result = link_parser.extract_links(content)
+        assert result == ["../guide.md"]
+
     def test_extracts_inline_path_references(self) -> None:
         content = "Run references/setup.sh to begin."
         result = link_parser.extract_links(content)

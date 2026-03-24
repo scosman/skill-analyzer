@@ -18,13 +18,20 @@ def extract_links(content: str) -> list[str]:
             continue
         if "#" in target:
             target = target.split("#")[0]
-        target = target.lstrip("./")
+        if target.startswith("/"):
+            target = target[1:]
+        if target.startswith("./"):
+            target = target[2:]
         if target:
             links.add(target)
 
     for match in inline_pattern.finditer(content):
         target = match.group(0)
-        target = target.lstrip("./")
+        target = target.rstrip(".,;:!?")
+        if target.startswith("/"):
+            target = target[1:]
+        if target.startswith("./"):
+            target = target[2:]
         if "#" in target:
             target = target.split("#")[0]
         if target:
