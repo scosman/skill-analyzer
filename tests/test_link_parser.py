@@ -122,6 +122,11 @@ class TestExtractLinks:
         result = link_parser.extract_links("")
         assert result == []
 
+    def test_excludes_backticks_from_inline_paths(self) -> None:
+        content = "See `references/model_selection/assess.md` for details."
+        result = link_parser.extract_links(content)
+        assert result == ["references/model_selection/assess.md"]
+
     def test_complex_document(self) -> None:
         content = """# Skill Title
 

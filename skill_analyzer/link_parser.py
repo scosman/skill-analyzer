@@ -10,7 +10,7 @@ def extract_links(content: str) -> list[str]:
     links = set()
 
     md_link_pattern = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
-    inline_pattern = re.compile(r"(?:\./)?(?:references|assets|scripts)/[^\s\)>\]\n]+")
+    inline_pattern = re.compile(r"(?:\./)?(?:references|assets|scripts)/[^\s\)>\]\n`]+")
 
     for match in md_link_pattern.finditer(content):
         target = match.group(2)
